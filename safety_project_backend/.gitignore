@@ -1,0 +1,16 @@
+# Virtual Environment
+venv/
+__pycache__/
+*.pyc
+.env
+# Local database file (if you test locally)
+safety_events.db
+violation_snapshots/
+temp_videos/
+
+# VS Code
+.vscode/
+
+.env
+__pycache__/
+venv/

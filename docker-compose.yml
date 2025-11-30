@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  # --- Service 1: The Message Broker (Redis) ---
+  redis:
+    image: redis:7-alpine
+    container_name: safety_redis
+    ports:
+      - "6379:6379"
+    networks:
+      - safety-net
+
+  # --- Service 2: The Backend (FastAPI) ---
+  backend:
+    build: ./safety_project_backend
+    container_name: safety_backend
+    ports:
+      - "8000:8000"
+    volumes:
+      # This maps the database file OUTSIDE the container so data isn't lost if you restart
+      - ./safety_project_backend/safety_events.db:/app/safety_events.db
+      # This maps the snapshots folder so you can see images saved by the container
+      - ./safety_project_backend/violation_snapshots:/app/violation_snapshots
+      # This passes your API keys (.env) into the container
+      - ./safety_project_backend/.env:/app/.env
+    environment:
+      # CRITICAL: Inside Docker, 'localhost' is the container itself. 
+      # To talk to Redis, we use the service name 'redis' defined above.
+      - REDIS_URL=redis://redis:6379
+      - DATABASE_PATH=/app/safety_events.db
+    depends_on:
+      - redis
+    networks:
+      - safety-net
+
+  # --- Service 3: The Frontend (React) ---
+  frontend:
+    build: ./safety_project_frontend
+    container_name: safety_frontend
+    ports:
+      - "3000:3000"
+    # This weird setting is needed for React to work smoothly in Docker on some systems
+    stdin_open: true
+    tty: true
+    environment:
+      # The browser (running on your PC) still sees the backend at localhost:8000
+      - REACT_APP_API_URL=http://localhost:8000/api/v1
+    depends_on:
+      - backend
+    networks:
+      - safety-net
+
+# Create a shared network so containers can talk to each other
+networks:
+  safety-net:
+    driver: bridge
